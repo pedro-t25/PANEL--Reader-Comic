@@ -17,6 +17,13 @@ I created it to offer a free, ad-free alternative with a simple experience and f
 
 - 🎠 **Carousel view**, a feature usually found in PC apps, now on your Android
 
+## 📱 Screenshots
+
+<p align="center">
+  <img src="pp.jpeg" alt="Panel in night mode" width="250">
+  <img src="p.jpeg" alt="Panel in day mode" width="250">
+</p>
+
 ## 📥 Installation
 
 **Platform:** Android
