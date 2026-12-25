@@ -12,6 +12,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -36,6 +42,7 @@ import com.example.data.local.PreferencesRepository
 import com.example.data.repository.BookmarkThumbnailRepository
 import com.example.data.repository.CoverRepository
 import com.example.data.repository.LibraryRepository
+import com.example.ui.about.AboutDonateScreen
 import com.example.ui.components.BookTransitionData
 import com.example.ui.components.BookTransitionOverlay
 import com.example.ui.library.LibraryLoadingView
@@ -149,14 +156,10 @@ class MainActivity : ComponentActivity() {
                         onExternalRequestHandled = { _externalOpenRequest.value = null },
                         resolveExternalComic = { uri -> buildExternalComicEntity(uri) },
                         onInitialLibraryReady = { _initialLibraryReady.value = true },
-                        onSystemBarLightAppearanceChanged = { useLightSystemBars ->
+                        onSystemBarStateChanged = { useLightSystemBars, windowBackgroundArgb ->
                             applyWindowTheme(
                                 isLightSystemBars = useLightSystemBars,
-                                windowBackgroundArgb = if (isLightTheme) {
-                                    DayBackground.toArgb()
-                                } else {
-                                    ObsidianBackground.toArgb()
-                                }
+                                windowBackgroundArgb = windowBackgroundArgb
                             )
                         }
                     )
@@ -259,7 +262,7 @@ fun VinetaApp(
         )
     },
     onInitialLibraryReady: () -> Unit = {},
-    onSystemBarLightAppearanceChanged: (Boolean) -> Unit = {}
+    onSystemBarStateChanged: (Boolean, Int) -> Unit = { _, _ -> }
 ) {
     val libraryViewModel: LibraryViewModel = viewModel(
         factory = LibraryViewModel.Factory(repository, preferencesRepository)
@@ -285,11 +288,17 @@ fun VinetaApp(
     val coverBoundsRegistry = remember { mutableStateMapOf<String, Rect>() }
     var activeComic by remember { mutableStateOf<ComicEntity?>(null) }
     var bookTransition by remember { mutableStateOf<BookTransitionData?>(null) }
+    var showAboutScreen by remember { mutableStateOf(false) }
 
     val isReaderVisible = activeComic != null && readerState !is ReaderSessionState.Idle
-    val useLightSystemBars = isLightTheme && !isReaderVisible
-    LaunchedEffect(useLightSystemBars, isLightTheme) {
-        onSystemBarLightAppearanceChanged(useLightSystemBars)
+    val useLightSystemBars = isLightTheme && !isReaderVisible && !showAboutScreen
+    val targetWindowBg = when {
+        showAboutScreen -> AndroidColor.BLACK
+        isLightTheme -> DayBackground.toArgb()
+        else -> ObsidianBackground.toArgb()
+    }
+    LaunchedEffect(useLightSystemBars, targetWindowBg) {
+        onSystemBarStateChanged(useLightSystemBars, targetWindowBg)
     }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
@@ -342,11 +351,22 @@ fun VinetaApp(
                 }
             },
             onDismissError = { libraryViewModel.dismissError() },
-            showFirstFolderHint = libraryState.showFirstFolderHint && !isReaderVisible,
+            onTitleClick = { showAboutScreen = true },
+            showFirstFolderHint = libraryState.showFirstFolderHint && !isReaderVisible && !showAboutScreen,
             onFirstFolderHintShown = { libraryViewModel.onFirstFolderHintShown() },
             onDismissFirstFolderHint = { libraryViewModel.dismissFirstFolderHint() },
             coverBoundsRegistry = coverBoundsRegistry
         )
+
+        AnimatedVisibility(
+            visible = showAboutScreen,
+            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220)),
+            exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(180))
+        ) {
+            AboutDonateScreen(
+                onBack = { showAboutScreen = false }
+            )
+        }
 
         val currentComic = activeComic
         if (currentComic != null && readerState !is ReaderSessionState.Idle) {

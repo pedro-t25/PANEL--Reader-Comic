@@ -59,4 +59,9 @@
     <string name="night_light_percent">%1$d%%</string>
     <string name="loading_library">Cargando…</string>
     <string name="first_folder_hint">Toca aquí para agregar tu primera carpeta</string>
+    <string name="about_panel_cd">Acerca de Panel</string>
+    <string name="about_english_message">Thank you very much for using the app \"Panel\". If you would like to donate voluntarily, you can do it through PayPal.</string>
+    <string name="about_spanish_message">Muchas gracias por usar la app \"Panel\". Si quieres donar voluntariamente, hazlo desde PayPal.</string>
+    <string name="about_paypal_word">PayPal</string>
+    <string name="link_open_error">No se pudo abrir el enlace</string>
 </resources>

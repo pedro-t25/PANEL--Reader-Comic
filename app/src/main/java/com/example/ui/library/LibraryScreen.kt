@@ -119,11 +119,17 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import com.example.R
@@ -136,6 +142,7 @@ import com.example.ui.components.FirstFolderHintOverlay
 import com.example.ui.theme.VinetaTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -158,6 +165,7 @@ fun LibraryScreen(
     onToggleTheme: () -> Unit,
     onOpenComic: (ComicEntity, Rect?) -> Unit,
     onDismissError: () -> Unit,
+    onTitleClick: () -> Unit = {},
     showFirstFolderHint: Boolean = false,
     onFirstFolderHintShown: () -> Unit = {},
     onDismissFirstFolderHint: () -> Unit = {},
@@ -228,6 +236,7 @@ fun LibraryScreen(
                         onToggleTheme = onToggleTheme,
                         onRefresh = onRefresh,
                         onPickFolder = onPickFolder,
+                        onTitleClick = onTitleClick,
                         onFolderButtonBoundsChanged = { folderButtonBounds = it }
                     )
 
@@ -414,8 +423,23 @@ private fun LibraryTopBar(
     onToggleTheme: () -> Unit,
     onRefresh: () -> Unit,
     onPickFolder: () -> Unit,
+    onTitleClick: () -> Unit = {},
     onFolderButtonBoundsChanged: (Rect) -> Unit = {}
 ) {
+    val titleInteractionSource = remember { MutableInteractionSource() }
+    val isTitlePressed by titleInteractionSource.collectIsPressedAsState()
+    val titleAlpha by animateFloatAsState(
+        targetValue = if (isTitlePressed) 0.6f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "library_title_press_alpha"
+    )
+    val titleScale by animateFloatAsState(
+        targetValue = if (isTitlePressed) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "library_title_press_scale"
+    )
+    val aboutPanelCd = stringResource(R.string.about_panel_cd)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -424,32 +448,61 @@ private fun LibraryTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 6.dp)
+                .padding(end = 6.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (hasLocations) {
-                val subtitle = if (isScanning) {
-                    stringResource(R.string.scanning_folder)
-                } else {
-                    stringResource(R.string.files_found, comicCount)
-                }
+            Column {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = stringResource(R.string.app_name).uppercase(Locale.ROOT),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 2.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = titleAlpha
+                        scaleX = titleScale
+                        scaleY = titleScale
+                    }
                 )
+                if (hasLocations) {
+                    val subtitle = if (isScanning) {
+                        stringResource(R.string.scanning_folder)
+                    } else {
+                        stringResource(R.string.files_found, comicCount)
+                    }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
+
+            // Frameless generous touch target over the PANEL title without shifting subtitle spacing
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .size(width = 132.dp, height = 48.dp)
+                    .semantics {
+                        contentDescription = aboutPanelCd
+                        role = Role.Button
+                    }
+                    .clickable(
+                        interactionSource = titleInteractionSource,
+                        indication = null,
+                        onClick = onTitleClick
+                    )
+                    .testTag("library_title_button")
+            )
         }
 
         Row(
